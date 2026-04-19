@@ -1,5 +1,5 @@
 import { Scroll } from '@react-three/drei';
-import { Github, Linkedin, Twitter, Instagram, Mail, Phone, FileText } from 'lucide-react';
+import { FaGithub, FaLinkedin, FaTwitter, FaInstagram, FaEnvelope, FaPhone, FaFile } from 'react-icons/fa';
 
 export default function HtmlContent() {
   return (
@@ -26,7 +26,7 @@ export default function HtmlContent() {
             Hi, I'm Layba. A passionate developer blending creativity, design, and robust engineering to build hyper-realistic interactive experiences.
           </p>
           <a href="#" className="btn" style={{ marginTop: '2rem' }}>
-            <FileText size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+            <FaFile size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
             View Resume
           </a>
         </div>
@@ -81,7 +81,7 @@ export default function HtmlContent() {
         <div className="section-content" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
           <div style={{ width: '45%', padding: '2rem', background: 'rgba(255,255,255,0.05)', borderRadius: '20px', backdropFilter: 'blur(10px)' }}>
             <h3 style={{ color: 'var(--accent-teal)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Github /> GitHub Activity
+              <FaGithub /> GitHub Activity
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '4px' }}>
               {Array.from({ length: 12 * 4 }).map((_, i) => (
@@ -99,19 +99,19 @@ export default function HtmlContent() {
           <h2 style={{ marginBottom: '2rem', fontSize: '4rem', color: 'var(--accent-coral)' }}>Let's Connect</h2>
           <div style={{ display: 'flex', gap: '2rem', marginBottom: '2rem' }}>
             <a href="mailto:hello@example.com" style={{ color: 'var(--text-color)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}>
-              <Mail size={32} />
+              <FaEnvelope size={32} />
               <span>Email</span>
             </a>
             <a href="tel:+1234567890" style={{ color: 'var(--text-color)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}>
-              <Phone size={32} />
+              <FaPhone size={32} />
               <span>Phone</span>
             </a>
           </div>
           <div style={{ display: 'flex', gap: '1.5rem' }}>
-            <a href="#" style={{ color: 'var(--accent-teal)' }}><Github size={28} /></a>
-            <a href="#" style={{ color: 'var(--accent-purple)' }}><Linkedin size={28} /></a>
-            <a href="#" style={{ color: 'var(--accent-teal)' }}><Twitter size={28} /></a>
-            <a href="#" style={{ color: 'var(--accent-coral)' }}><Instagram size={28} /></a>
+            <a href="#" style={{ color: 'var(--accent-teal)' }}><FaGithub size={28} /></a>
+            <a href="#" style={{ color: 'var(--accent-purple)' }}><FaLinkedin size={28} /></a>
+            <a href="#" style={{ color: 'var(--accent-teal)' }}><FaTwitter size={28} /></a>
+            <a href="#" style={{ color: 'var(--accent-coral)' }}><FaInstagram size={28} /></a>
           </div>
         </div>
       </div>
