@@ -32,6 +32,11 @@ export default function NativeCharacter({ sceneType }) {
       g.add(mesh);
       return mesh;
     };
+    
+    const assignPos = (mesh, x, y, z) => {
+      mesh.position.set(x, y, z);
+      return mesh;
+    };
 
     const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.228, 0.13, 1.08, 22, 1, false, 0, Math.PI * 2), m.hair);
     hairBack.scale.set(1, 1, 0.5);
@@ -86,11 +91,11 @@ export default function NativeCharacter({ sceneType }) {
 
     function makeArm(side) {
       const ag = new THREE.Group();
-      ag.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.05, 0.32, 12), m.skin), { position: new THREE.Vector3(0, -0.16, 0) }));
-      ag.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), m.skin), { position: new THREE.Vector3(0, -0.335, 0) }));
-      ag.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.04, 0.29, 12), m.skin), { position: new THREE.Vector3(0, -0.495, 0) }));
+      ag.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.05, 0.32, 12), m.skin), 0, -0.16, 0));
+      ag.add(assignPos(new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), m.skin), 0, -0.335, 0));
+      ag.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.04, 0.29, 12), m.skin), 0, -0.495, 0));
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), m.skin);
-      hand.scale.set(1, 0.82, 0.68); ag.add(Object.assign(hand, { position: new THREE.Vector3(0, -0.65, 0) }));
+      hand.scale.set(1, 0.82, 0.68); ag.add(assignPos(hand, 0, -0.65, 0));
       ag.position.set(side * 0.258, 1.325, 0.01);
       return ag;
     }
@@ -99,9 +104,9 @@ export default function NativeCharacter({ sceneType }) {
 
     function makeLeg(side) {
       const lg = new THREE.Group();
-      lg.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.43, 12), m.pants), { position: new THREE.Vector3(0, -0.215, 0) }));
-      lg.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(0.079, 10, 10), m.pants), { position: new THREE.Vector3(0, -0.455, 0) }));
-      lg.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.37, 12), m.pants), { position: new THREE.Vector3(0, -0.65, 0) }));
+      lg.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.43, 12), m.pants), 0, -0.215, 0));
+      lg.add(assignPos(new THREE.Mesh(new THREE.SphereGeometry(0.079, 10, 10), m.pants), 0, -0.455, 0));
+      lg.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.37, 12), m.pants), 0, -0.65, 0));
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.072, 0.21), m.shoe);
       foot.position.set(side * 0.01, -0.862, 0.052); lg.add(foot);
       lg.position.set(side * 0.11, 0.822, 0);
@@ -132,8 +137,12 @@ export default function NativeCharacter({ sceneType }) {
       const pm = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.82 });
       [-1, 1].forEach(s2 => {
         const slg = new THREE.Group();
-        slg.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.43, 12), pm), { position: new THREE.Vector3(0, 0, 0) }));
-        slg.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.35, 12), pm), { position: new THREE.Vector3(0, -0.37, 0.18) }));
+        const mesh1 = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.43, 12), pm);
+        mesh1.position.set(0, 0, 0);
+        slg.add(mesh1);
+        const mesh2 = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.35, 12), pm);
+        mesh2.position.set(0, -0.37, 0.18);
+        slg.add(mesh2);
         slg.position.set(s2 * 0.11, 0.8, 0.16); slg.rotation.x = -Math.PI * 0.42;
         group.add(slg);
       });
@@ -147,7 +156,9 @@ export default function NativeCharacter({ sceneType }) {
         const lens = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0055, 6, 28), gm);
         lens.position.set(x, y, z); group.add(lens);
       });
-      group.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.007, 0.01), gm), { position: new THREE.Vector3(0, 1.748, 0.246) }));
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.007, 0.01), gm);
+      bridge.position.set(0, 1.748, 0.246);
+      group.add(bridge);
     }
     if (sceneType === 'contact') {
       group.position.set(-4, 0, 0);

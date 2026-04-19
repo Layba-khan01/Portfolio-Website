@@ -435,7 +435,7 @@ export default function App() {
         </div>
         <div className="hero-content">
           <p className="hero-eyebrow">✦ Available for opportunities</p>
-          <h1 className="hero-name"><span style="display:block">Layba</span><span className="accent-word">Khan</span></h1>
+          <h1 className="hero-name"><span style={{display:'block'}}>Layba</span><span className="accent-word">Khan</span></h1>
           <p className="hero-tagline">Full-Stack Developer · UI/UX Enthusiast · Problem Solver</p>
         </div>
         <div className="hero-scroll-hint"><span>Scroll</span><div className="scroll-line"></div></div>
