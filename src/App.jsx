@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import NativeCharacter from './components/NativeCharacter';
+import TechStack3D from './components/TechStack3D';
 import { FaFile, FaGithub, FaLinkedin, FaTwitter, FaInstagram, FaEnvelope, FaPhone } from 'react-icons/fa';
 import './index.css';
 
@@ -148,103 +149,7 @@ function WorkScene() {
   );
 }
 
-// 4. Tech Stack Physics Canvas (2D)
-function TechStackCanvas() {
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const W = cv.parentElement.clientWidth;
-    const H = 500;
-    cv.width = W; 
-    cv.height = H;
-    const ctx = cv.getContext('2d');
-    
-    const techs = [
-      {name:'React',color:'#61DAFB',e:'⚛'},{name:'Node.js',color:'#68A063',e:'⬡'},
-      {name:'TypeScript',color:'#3178C6',e:'TS'},{name:'Python',color:'#3572A5',e:'🐍'},
-      {name:'Three.js',color:'#049EF4',e:'◈'},{name:'Next.js',color:'#cccccc',e:'N'},
-      {name:'MongoDB',color:'#47A248',e:'🍃'},{name:'Docker',color:'#2496ED',e:'🐳'},
-      {name:'AWS',color:'#FF9900',e:'☁'},{name:'Figma',color:'#F24E1E',e:'●'},
-      {name:'Git',color:'#F05032',e:'⌥'},{name:'Rust',color:'#DEA584',e:'⚙'},
-      {name:'GraphQL',color:'#E10098',e:'◎'},{name:'Redis',color:'#DC382D',e:'⬡'},
-      {name:'PostgreSQL',color:'#336791',e:'🐘'},{name:'Tailwind',color:'#38BDF8',e:'✦'},
-    ];
-    
-    const balls = techs.map(t => {
-      const r = 36 + Math.random() * 12;
-      return {
-        ...t, r, 
-        x: r + Math.random() * (W - r * 2), 
-        y: r + Math.random() * (H - r * 2), 
-        vx: (Math.random() - 0.5) * 2.5, 
-        vy: (Math.random() - 0.5) * 2.5
-      };
-    });
-
-    let mx = -999, my = -999;
-    const onMove = e => { const rc = cv.getBoundingClientRect(); mx = e.clientX - rc.left; my = e.clientY - rc.top; };
-    const onLeave = () => { mx = -999; my = -999; };
-    cv.addEventListener('mousemove', onMove);
-    cv.addEventListener('mouseleave', onLeave);
-
-    let animationId;
-    function loop() {
-      animationId = requestAnimationFrame(loop); 
-      ctx.clearRect(0, 0, W, H);
-      balls.forEach(b => {
-        const dx = b.x - mx, dy = b.y - my, d = Math.sqrt(dx * dx + dy * dy);
-        if (d < 130 && d > 0) { const f = (130 - d) / 130 * 0.9; b.vx += (dx / d) * f; b.vy += (dy / d) * f; }
-        b.vx *= 0.978; b.vy *= 0.978;
-        const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-        if (sp > 4) { b.vx *= 4 / sp; b.vy *= 4 / sp; }
-        if (sp < 0.4) { b.vx += (Math.random() - 0.5) * 0.1; b.vy += (Math.random() - 0.5) * 0.1; }
-        b.x += b.vx; b.y += b.vy;
-        if (b.x - b.r < 0) { b.x = b.r; b.vx *= -0.8; }
-        if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -0.8; }
-        if (b.y - b.r < 0) { b.y = b.r; b.vy *= -0.8; }
-        if (b.y + b.r > H) { b.y = H - b.r; b.vy *= -0.8; }
-        
-        balls.forEach(o => {
-          if (o === b) return;
-          const dx = b.x - o.x, dy = b.y - o.y, dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < b.r + o.r && dist > 0) {
-            const nx = dx / dist, ny = dy / dist, ov = (b.r + o.r - dist) / 2;
-            b.x += nx * ov; b.y += ny * ov; o.x -= nx * ov; o.y -= ny * ov;
-            const rv = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny;
-            if (rv < 0) { b.vx -= rv * nx; b.vy -= rv * ny; o.vx += rv * nx; o.vy += rv * ny; }
-          }
-        });
-      });
-      
-      balls.forEach(b => {
-        const hv = Math.sqrt((b.x - mx) ** 2 + (b.y - my) ** 2) < b.r;
-        const g = ctx.createRadialGradient(b.x, b.y, b.r * 0.3, b.x, b.y, b.r * 1.5);
-        g.addColorStop(0, b.color + '44'); g.addColorStop(1, 'transparent');
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.5, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.fillStyle = hv ? b.color + 'ee' : '#13131e'; ctx.fill();
-        ctx.strokeStyle = b.color; ctx.lineWidth = hv ? 2.5 : 1.5; ctx.stroke();
-        ctx.save();
-        ctx.font = `bold ${b.r * 0.55}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = b.color; ctx.fillText(b.e, b.x, b.y - 4);
-        ctx.font = `${b.r * 0.28}px "DM Sans",sans-serif`;
-        ctx.fillStyle = hv ? b.color : '#9988bb'; ctx.fillText(b.name, b.x, b.y + b.r * 0.42);
-        ctx.restore();
-      });
-    }
-    loop();
-
-    return () => {
-      cancelAnimationFrame(animationId);
-      cv.removeEventListener('mousemove', onMove);
-      cv.removeEventListener('mouseleave', onLeave);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} id="tech-canvas"></canvas>;
-}
+// 4. Tech Stack Physics Canvas (3D imported above)
 
 // 5. Github Scene
 function GithubScene() {
@@ -497,7 +402,7 @@ export default function App() {
           <h2 className="section-title">My <span style={{color:'var(--accent)'}}>Tech Stack</span></h2>
           <p style={{color:'var(--muted)', marginTop:'0.8rem', fontSize:'1rem', fontWeight:300}}>Move your cursor to interact</p>
         </div>
-        <TechStackCanvas />
+        <TechStack3D />
       </section>
 
       <section id="github-section">
