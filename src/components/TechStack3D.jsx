@@ -158,28 +158,33 @@ function PhysicsBalls() {
     const my = mouse.y * (viewport.height / 2);
 
     state.forEach((b, i) => {
-      // Highly smoothed gravity
-      const gravitateForce = time < 1.5 ? 0.0 : 0.003; 
-      b.vx += (0 - b.x) * gravitateForce;
-      b.vy += (0 - b.y) * gravitateForce;
-      b.vz += (0 - b.z) * gravitateForce;
+      // 1. Elliptical Gravity
+      // Stronger Y and Z pull means the cluster flattens horizontally into an ellipse!
+      const gravX = time < 1.0 ? 0.0 : 0.001; 
+      const gravY = time < 1.0 ? 0.0 : 0.006;
+      const gravZ = time < 1.0 ? 0.0 : 0.006;
+      
+      b.vx += (0 - b.x) * gravX;
+      b.vy += (0 - b.y) * gravY;
+      b.vz += (0 - b.z) * gravZ;
 
-      // Smoothed Mouse Interaction
+      // 2. Dynamic Mouse Interaction
       const dx = b.x - mx;
       const dy = b.y - my;
       const dist2d = Math.sqrt(dx * dx + dy * dy);
       
-      // Less aggressive force, further range
-      if (dist2d < 4.0 && b.z > -2) {
-        const force = (4.0 - dist2d) / 4.0 * 0.008; // very soft push
+      // Wider interaction radius, strong enough to spread them across the screen!
+      if (dist2d < 5.0 && b.z > -2) {
+        const force = (5.0 - dist2d) / 5.0 * 0.025; 
         b.vx += (dx / dist2d) * force;
         b.vy += (dy / dist2d) * force;
+        b.vz -= force * 0.4;
       }
 
-      // Stronger friction to reduce excessive bouncing
-      b.vx *= 0.88;
-      b.vy *= 0.88;
-      b.vz *= 0.88;
+      // 3. Balanced Friction (Allows smooth gliding without violent bouncing)
+      b.vx *= 0.95;
+      b.vy *= 0.95;
+      b.vz *= 0.95;
 
       // Smooth Collisions
       state.forEach(o => {
@@ -204,15 +209,16 @@ function PhysicsBalls() {
           o.y -= ny * overlap;
           o.z -= nz * overlap;
           
-          // Softly transfer momentum
+          // Elastic momentum transfer for smooth interactions
           const rv = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny + (b.vz - o.vz) * nz;
           if (rv < 0) {
-             b.vx -= rv * nx * 0.5;
-             b.vy -= rv * ny * 0.5;
-             b.vz -= rv * nz * 0.5;
-             o.vx += rv * nx * 0.5;
-             o.vy += rv * ny * 0.5;
-             o.vz += rv * nz * 0.5;
+             const restitution = 0.8;
+             b.vx -= rv * nx * restitution;
+             b.vy -= rv * ny * restitution;
+             b.vz -= rv * nz * restitution;
+             o.vx += rv * nx * restitution;
+             o.vy += rv * ny * restitution;
+             o.vz += rv * nz * restitution;
           }
         }
       });
