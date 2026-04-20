@@ -226,12 +226,11 @@ section {
 
 .about-char-stage {
   width: 100%;
-  height: 500px;
-  border-radius: 2rem;
-  overflow: hidden;
-  background: var(--surface2);
-  border: 1px solid var(--border);
+  height: 650px;
   position: relative;
+  background: transparent;
+  border: none;
+  overflow: visible;
 }
 
 .canvas-wrapper {
@@ -349,12 +348,11 @@ section {
 
 .whatido-stage {
   width: 100%;
-  height: 480px;
-  border-radius: 2rem;
-  overflow: hidden;
-  background: var(--surface2);
-  border: 1px solid var(--border);
+  height: 650px;
   position: relative;
+  background: transparent;
+  border: none;
+  overflow: visible;
 }
 
 .whatido-right {
@@ -560,12 +558,11 @@ section {
 
 .gh-char-stage {
   width: 100%;
-  height: 440px;
-  border-radius: 2rem;
-  overflow: hidden;
-  background: var(--surface2);
-  border: 1px solid var(--border);
+  height: 600px;
   position: relative;
+  background: transparent;
+  border: none;
+  overflow: visible;
 }
 
 .gh-right {
@@ -658,14 +655,13 @@ section {
 }
 
 .contact-char-stage {
-  width: 360px;
-  height: 480px;
-  border-radius: 2rem;
-  overflow: hidden;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
+  width: 450px;
+  height: 650px;
   position: relative;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  overflow: visible;
 }
 
 .contact-info {
