@@ -142,7 +142,7 @@ function PhysicsBalls() {
       // Spawn them tightly near the exact center below the text
       const spread = 0.05;
       const x = (Math.random() - 0.5) * spread;
-      const y = (Math.random() - 0.5) * spread - 4.0;
+      const y = (Math.random() - 0.5) * spread - 1.0;
       const z = (Math.random() - 0.5) * spread;
       
       return {
@@ -164,8 +164,8 @@ function PhysicsBalls() {
       const gravY = time < 1.0 ? 0.0 : 0.004;
       const gravZ = time < 1.0 ? 0.0 : 0.004;
       
-      // Target resting location is shifted downwards so it defaults BELOW the text!
-      const targetY = -4.0;
+      // Target resting location is shifted slightly down, but well within camera view!
+      const targetY = -1.0;
       
       b.vx += (0 - b.x) * gravX;
       b.vy += (targetY - b.y) * gravY;
@@ -296,7 +296,7 @@ export default function TechStack3D() {
         <PhysicsBalls />
         
         <ContactShadows 
-          position={[0, -9.5, 0]} 
+          position={[0, -5.5, 0]} 
           opacity={0.4} 
           scale={30} 
           blur={3} 
