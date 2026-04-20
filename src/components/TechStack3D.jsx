@@ -1,15 +1,15 @@
-import React, { useRef, useMemo, useState, useEffect } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Environment, ContactShadows, Decal } from '@react-three/drei';
 import * as THREE from 'three';
+import { renderToString } from 'react-dom/server';
 import { 
   SiReact, SiNodedotjs, SiTypescript, SiPython, SiThreedotjs, 
-  SiNextdotjs, SiMongodb, SiDocker, 
+  SiNextdotjs, SiMongodb, SiDocker,
   SiFigma, SiGit, SiRust, SiGraphql, SiRedis, SiPostgresql, SiTailwindcss 
 } from 'react-icons/si';
 import { FaAws } from 'react-icons/fa';
 
-// Icons mapped from react-icons/si and fa
 const TECHS = [
   { name: 'React', color: '#61DAFB', Icon: SiReact },
   { name: 'Node.js', color: '#68A063', Icon: SiNodedotjs },
@@ -29,102 +29,179 @@ const TECHS = [
   { name: 'Tailwind', color: '#38BDF8', Icon: SiTailwindcss },
 ];
 
+/**
+ * Renders a React Icon to an SVG string, cleanly converting it to a Base64-encoded
+ * Texture so it can be strictly mapped as a Decal (looks exactly like printed ink).
+ */
+const getIconTexture = (IconComponent, color) => {
+  try {
+    const rawSvg = renderToString(<IconComponent size={256} color={color} style={{color: color}} />);
+    let svgString = rawSvg.replace(/currentColor/g, color);
+    
+    // Ensure XML info is present
+    if (!svgString.includes('xmlns="http://www.w3.org/2000/svg"')) {
+      svgString = svgString.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    
+    // Create bulletproof base64 DataURI for TextureLoader
+    const b64 = btoa(unescape(encodeURIComponent(svgString)));
+    const src = `data:image/svg+xml;base64,${b64}`;
+    const tex = new THREE.TextureLoader().load(src);
+    tex.anisotropy = 16;
+    return tex;
+  } catch (error) {
+    console.error("SVG Texture error", error);
+    return new THREE.Texture();
+  }
+};
+
+function Ball({ tech, bData, meshRef }) {
+  const decalTex = useMemo(() => getIconTexture(tech.Icon, tech.color), [tech]);
+
+  return (
+    <mesh ref={meshRef} castShadow receiveShadow>
+      <sphereGeometry args={[bData.r, 32, 32]} />
+      <meshStandardMaterial 
+        color="#f0f0f0"
+        roughness={0.2} 
+        metalness={0.02}
+        envMapIntensity={2.0}
+        clearcoat={1.0}
+        clearcoatRoughness={0.15}
+      />
+      
+      {/* Decal on the front side */}
+      <Decal 
+        position={[0, 0, bData.r]} 
+        rotation={[0, 0, 0]} 
+        scale={[bData.r * 1.4, bData.r * 1.4, bData.r * 1.4]} 
+        map={decalTex} 
+        depthTest={true}
+      />
+      
+      {/* Decal on the back side (rotated 180 deg) */}
+      <Decal 
+        position={[0, 0, -bData.r]} 
+        rotation={[0, Math.PI, 0]} 
+        scale={[bData.r * 1.4, bData.r * 1.4, bData.r * 1.4]} 
+        map={decalTex} 
+        depthTest={true}
+      />
+    </mesh>
+  );
+}
+
 function PhysicsBalls() {
   const { viewport, mouse } = useThree();
   const ballsRef = useRef([]);
 
-  // Generate physics state
+  // Generate initial compact physics state
   const state = useMemo(() => {
     return TECHS.map((t) => {
-      // Screen limits based on viewport. Random radius relative to viewport
+      // random ping pong sizes
       const r = 0.5 + Math.random() * 0.4;
-      const x = (Math.random() - 0.5) * (viewport.width - r * 2);
-      const y = (Math.random() - 0.5) * (viewport.height - r * 2);
+      
+      // Extremely compact initial positions around 0,0,0
+      const spread = 0.01;
+      const x = (Math.random() - 0.5) * spread;
+      const y = (Math.random() - 0.5) * spread;
+      const z = (Math.random() - 0.5) * spread;
+      
       return {
-        ...t, 
-        r, x, y, 
-        vx: (Math.random() - 0.5) * 0.1, 
-        vy: (Math.random() - 0.5) * 0.1
+        ...t, r, x, y, z, 
+        vx: 0, vy: 0, vz: 0
       };
     });
-  }, [viewport.width, viewport.height]);
+  }, []);
 
-  useFrame(() => {
-    // Convert normalized mouse to world units
+  useFrame((stateObj) => {
+    const time = stateObj.clock.getElapsedTime();
     const mx = mouse.x * (viewport.width / 2);
     const my = mouse.y * (viewport.height / 2);
-    // Add offset because physics bounding box may vary, though mouse is relatively accurate.
-    
-    // Bounds
-    const W = viewport.width / 2;
-    const H = viewport.height / 2;
 
     state.forEach((b, i) => {
-      // Repel from mouse
+      // 1. Central Gravity vs Spread 
+      // Initially let gravity be 0 or small so they blast outwards from collision.
+      // After spreading, re-apply gravitational pull to hold them together compactly.
+      const gravitateForce = time < 1.0 ? 0.0 : 0.012; 
+      
+      b.vx += (0 - b.x) * gravitateForce;
+      b.vy += (0 - b.y) * gravitateForce;
+      b.vz += (0 - b.z) * gravitateForce;
+
+      // 2. Mouse Interaction
       const dx = b.x - mx;
       const dy = b.y - my;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 3.0 && dist > 0) {
-        const force = (3.0 - dist) / 3.0 * 0.05;
-        b.vx += (dx / dist) * force;
-        b.vy += (dy / dist) * force;
+      const dist2d = Math.sqrt(dx * dx + dy * dy);
+      
+      // Allow mouse to plunge into the cluster and shove them
+      if (dist2d < 3.5 && b.z > -2) {
+        const force = (3.5 - dist2d) / 3.5 * 0.06;
+        b.vx += (dx / dist2d) * force;
+        b.vy += (dy / dist2d) * force;
       }
 
-      // Drag
-      b.vx *= 0.98;
-      b.vy *= 0.98;
+      // 3. Friction
+      b.vx *= 0.92;
+      b.vy *= 0.92;
+      b.vz *= 0.92;
 
-      // Speed limits
-      const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-      if (sp > 0.3) {
-        b.vx *= 0.3 / sp;
-        b.vy *= 0.3 / sp;
-      }
-      // Minimum wander movement
-      if (sp < 0.01) {
-        b.vx += (Math.random() - 0.5) * 0.01;
-        b.vy += (Math.random() - 0.5) * 0.01;
-      }
-
-      b.x += b.vx;
-      b.y += b.vy;
-
-      // Wall collisions
-      if (b.x - b.r < -W) { b.x = -W + b.r; b.vx *= -0.8; }
-      if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -0.8; }
-      if (b.y - b.r < -H) { b.y = -H + b.r; b.vy *= -0.8; }
-      if (b.y + b.r > H) { b.y = H - b.r; b.vy *= -0.8; }
-
-      // Sphere-to-sphere collisions
+      // 4. Collision resolution
       state.forEach(o => {
         if (o === b) return;
         const cdx = b.x - o.x;
         const cdy = b.y - o.y;
-        const cdist = Math.sqrt(cdx * cdx + cdy * cdy);
-        if (cdist < b.r + o.r && cdist > 0) {
+        const cdz = b.z - o.z;
+        const cdist = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
+        const minDist = b.r + o.r;
+        
+        if (cdist < minDist && cdist > 0) {
           const nx = cdx / cdist;
           const ny = cdy / cdist;
-          const overlap = (b.r + o.r - cdist) / 2;
+          const nz = cdz / cdist;
+          
+          // Physically shove them apart
+          const overlap = (minDist - cdist) / 2;
           b.x += nx * overlap;
           b.y += ny * overlap;
+          b.z += nz * overlap;
           o.x -= nx * overlap;
           o.y -= ny * overlap;
+          o.z -= nz * overlap;
           
-          const rv = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny;
+          // Momentum dampening
+          const rv = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny + (b.vz - o.vz) * nz;
           if (rv < 0) {
-             b.vx -= rv * nx;
-             b.vy -= rv * ny;
-             o.vx += rv * nx;
-             o.vy += rv * ny;
+             b.vx -= rv * nx * 1.5;
+             b.vy -= rv * ny * 1.5;
+             b.vz -= rv * nz * 1.5;
+             o.vx += rv * nx * 1.5;
+             o.vy += rv * ny * 1.5;
+             o.vz += rv * nz * 1.5;
           }
         }
       });
 
-      // Apply coordinates safely to mesh
+      // Maintain a little jitter so the cluster feels alive
+      if (time > 2.0 && Math.random() < 0.05) {
+         b.vx += (Math.random() - 0.5) * 0.04;
+         b.vy += (Math.random() - 0.5) * 0.04;
+         b.vz += (Math.random() - 0.5) * 0.04;
+      }
+
+      b.x += b.vx;
+      b.y += b.vy;
+      b.z += b.vz;
+
+      // Ensure they don't break too far out of z bounds during cluster burst
+      if (b.z < -4) { b.z = -4; b.vz *= -0.5; }
+      if (b.z > 2) { b.z = 2; b.vz *= -0.5; }
+
+      // Apply positions and rotation to Mesh
       const mesh = ballsRef.current[i];
       if (mesh) {
-        mesh.position.set(b.x, b.y, 0);
-        // Slightly rotate based on velocity
+        mesh.position.set(b.x, b.y, b.z);
+        // Spin physically naturally! Since they have 2 decals (front & back), spinning is fine.
         mesh.rotation.y += b.vx * 0.2;
         mesh.rotation.x -= b.vy * 0.2;
       }
@@ -133,44 +210,37 @@ function PhysicsBalls() {
 
   return (
     <group>
-      {state.map((b, i) => {
-        const Icon = b.Icon;
-        return (
-          <mesh key={i} ref={el => ballsRef.current[i] = el} castShadow receiveShadow>
-            <sphereGeometry args={[b.r, 32, 32]} />
-            <meshStandardMaterial color={0xffffff} roughness={0.3} metalness={0.1} />
-            <Html transform center position={[0, 0, b.r + 0.05]} occlude>
-              <div style={{
-                color: b.color,
-                fontSize: `${b.r * 60}px`,
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                background: 'rgba(255,255,255,0.05)',
-                borderRadius: '50%',
-                pointerEvents: 'none'
-              }}>
-                <Icon />
-              </div>
-            </Html>
-            {/* Provide a label on the back or bottom? Users said "only the logo" */}
-          </mesh>
-        );
-      })}
+      {state.map((b, i) => (
+        <Ball 
+          key={i} 
+          tech={TECHS[i]} 
+          bData={b} 
+          meshRef={el => ballsRef.current[i] = el} 
+        />
+      ))}
     </group>
   );
 }
 
 export default function TechStack3D() {
   return (
-    <div style={{ width: '100%', height: '500px' }}>
-      <Canvas camera={{ position: [0, 0, 10], fov: 40 }}>
+    <div style={{ width: '100%', height: '700px', margin: '0 auto', display: 'flex', justifyContent: 'center' }}>
+      <Canvas camera={{ position: [0, 0, 15], fov: 45 }} gl={{ antialias: true }}>
         <ambientLight intensity={1.5} color={0xffffff} />
-        <directionalLight position={[5, 10, 5]} intensity={2.5} castShadow />
-        <directionalLight position={[-5, 5, 2]} intensity={1.0} color={0xd0d0ff} />
-        <pointLight position={[0, 0, 5]} intensity={1.0} color={0xfff0ff} />
+        <directionalLight position={[10, 10, 10]} intensity={2.0} castShadow />
+        <directionalLight position={[-10, 5, -5]} intensity={1.0} color={0xd0d0ff} />
+        
+        <Environment preset="city" />
         
         <PhysicsBalls />
+        
+        <ContactShadows 
+          position={[0, -5, 0]} 
+          opacity={0.5} 
+          scale={25} 
+          blur={2.5} 
+          far={10} 
+        />
       </Canvas>
     </div>
   );
