@@ -136,8 +136,8 @@ function PhysicsBalls() {
 
   const state = useMemo(() => {
     return TECHS.map((t) => {
-      // Smoother ping-pong ball size variance
-      const r = 0.5 + Math.random() * 0.3; 
+      // Smoother, LARGER ping-pong ball size 
+      const r = 0.75 + Math.random() * 0.4; 
       
       // Spawn them tightly near the exact center
       const spread = 0.05;
@@ -159,16 +159,27 @@ function PhysicsBalls() {
 
     state.forEach((b, i) => {
       // 1. Elliptical Gravity
-      // Stronger Y and Z pull means the cluster flattens horizontally into an ellipse!
-      const gravX = time < 1.0 ? 0.0 : 0.001; 
-      const gravY = time < 1.0 ? 0.0 : 0.006;
-      const gravZ = time < 1.0 ? 0.0 : 0.006;
+      // Weaker pull means the cluster is more loosely packed!
+      const gravX = time < 1.0 ? 0.0 : 0.0006; 
+      const gravY = time < 1.0 ? 0.0 : 0.004;
+      const gravZ = time < 1.0 ? 0.0 : 0.004;
       
       b.vx += (0 - b.x) * gravX;
       b.vy += (0 - b.y) * gravY;
       b.vz += (0 - b.z) * gravZ;
 
-      // 2. Dynamic Mouse Interaction
+      // 2. Slow Churning/Orbiting
+      // Causes the entire ellipse to slowly rotate around the Y-axis so balls in the back come to the front!
+      if (time > 1.5) {
+        const orbitSpeed = 0.0015;
+        b.vx += b.z * orbitSpeed;
+        b.vz -= b.x * orbitSpeed;
+        
+        // Gentle independent vertical drifting
+        b.vy += Math.sin(time * 0.5 + i) * 0.001;
+      }
+
+      // 3. Dynamic Mouse Interaction
       const dx = b.x - mx;
       const dy = b.y - my;
       const dist2d = Math.sqrt(dx * dx + dy * dy);
@@ -193,14 +204,15 @@ function PhysicsBalls() {
         const cdy = b.y - o.y;
         const cdz = b.z - o.z;
         const cdist = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
-        const minDist = b.r + o.r;
+        // Added padding ensures the cluster remains loosely packed!
+        const minDist = b.r + o.r + 0.15;
         
         if (cdist < minDist && cdist > 0) {
           const nx = cdx / cdist;
           const ny = cdy / cdist;
           const nz = cdz / cdist;
           
-          // Separate them exactly
+          // Separate them strictly
           const overlap = (minDist - cdist) / 2;
           b.x += nx * overlap;
           b.y += ny * overlap;
