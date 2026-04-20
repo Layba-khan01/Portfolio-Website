@@ -1,101 +1,89 @@
-import React, { useRef, useMemo, useEffect, useState } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, ContactShadows, Decal } from '@react-three/drei';
 import * as THREE from 'three';
-import { renderToString } from 'react-dom/server';
-import { 
-  SiLinux, SiGnubash, SiWireshark, SiSplunk, SiCisco,
-  SiPython, SiJavascript, SiTypescript, SiHtml5, 
-  SiNumpy, SiPandas, SiScikitlearn, SiScipy, SiPytorch, SiTensorflow,
-  SiNodedotjs, SiReact, SiFastapi, SiNextdotjs, SiSvelte,
-  SiMysql, SiPostgresql, SiMongodb, SiDatabricks, 
-  SiGooglecloud, SiDocker, SiGit, SiGithub, SiVercel, SiMeta,
-  SiCanva, SiNotion, SiPinterest, SiDribbble, SiFreelancer
-} from 'react-icons/si';
-import { 
-  FaAws, FaTerminal, FaCss3Alt, FaDatabase, FaChartBar, FaWindows, FaCode
-} from 'react-icons/fa';
-
-// Array mapped exactly to the user's provided tech stack categories
-const TECHS = [
-  // Cybersecurity & Networking
-  { name: 'Linux', color: '#FCC624', Icon: SiLinux },
-  { name: 'Bash', color: '#4EAA25', Icon: SiGnubash },
-  { name: 'PowerShell', color: '#5391FE', Icon: FaTerminal },
-  { name: 'Wireshark', color: '#1679A7', Icon: SiWireshark },
-  { name: 'Splunk', color: '#000000', Icon: SiSplunk },
-  { name: 'Cisco', color: '#1BA0D7', Icon: SiCisco },
-  
-  // Languages & Libraries
-  { name: 'Python', color: '#3776AB', Icon: SiPython },
-  { name: 'JS', color: '#F7DF1E', Icon: SiJavascript },
-  { name: 'TS', color: '#3178C6', Icon: SiTypescript },
-  { name: 'HTML5', color: '#E34F26', Icon: SiHtml5 },
-  { name: 'CSS3', color: '#1572B6', Icon: FaCss3Alt },
-  { name: 'NumPy', color: '#013243', Icon: SiNumpy },
-  { name: 'Pandas', color: '#150458', Icon: SiPandas },
-  { name: 'Scikit', color: '#F7931E', Icon: SiScikitlearn },
-  { name: 'SciPy', color: '#8CAAAB', Icon: SiScipy },
-  { name: 'PyTorch', color: '#EE4C2C', Icon: SiPytorch },
-  { name: 'TensorFlow', color: '#FF6F00', Icon: SiTensorflow },
-
-  // Frameworks & Runtime
-  { name: 'Node', color: '#339933', Icon: SiNodedotjs },
-  { name: 'React', color: '#61DAFB', Icon: SiReact },
-  { name: 'FastAPI', color: '#009688', Icon: SiFastapi },
-  { name: 'Next', color: '#000000', Icon: SiNextdotjs },
-  { name: 'Svelte', color: '#FF3E00', Icon: SiSvelte },
-
-  // Data Science & Analysis
-  { name: 'MySQL', color: '#4479A1', Icon: SiMysql },
-  { name: 'Postgres', color: '#4169E1', Icon: SiPostgresql },
-  { name: 'MongoDB', color: '#47A248', Icon: SiMongodb },
-  { name: 'Databricks', color: '#FF3621', Icon: SiDatabricks },
-  { name: 'Oracle', color: '#F00000', Icon: FaDatabase },
-  { name: 'PowerBI', color: '#F2C811', Icon: FaChartBar },
-
-  // Cloud & DevOps
-  { name: 'AWS', color: '#232F3E', Icon: FaAws },
-  { name: 'Azure', color: '#0089D6', Icon: FaWindows },
-  { name: 'Google Cloud', color: '#4285F4', Icon: SiGooglecloud },
-  { name: 'Docker', color: '#2496ED', Icon: SiDocker },
-  { name: 'Git', color: '#F05032', Icon: SiGit },
-  { name: 'GitHub', color: '#181717', Icon: SiGithub },
-  { name: 'Vercel', color: '#000000', Icon: SiVercel },
-  { name: 'Meta', color: '#0468FF', Icon: SiMeta },
-
-  // Design & Productivity
-  { name: 'VS Code', color: '#007ACC', Icon: FaCode },
-  { name: 'Canva', color: '#00C4CC', Icon: SiCanva },
-  { name: 'Notion', color: '#000000', Icon: SiNotion },
-  { name: 'Pinterest', color: '#BD081C', Icon: SiPinterest },
-  { name: 'Dribbble', color: '#EA4C89', Icon: SiDribbble },
-  { name: 'Freelancer', color: '#29B2FE', Icon: SiFreelancer }
+const LOGO_FILES = [
+  'AWS DymanoDB.svg',
+  'AWS.svg',
+  'Azure.svg',
+  'Bash.svg',
+  'Canva.svg',
+  'Cisco.svg',
+  'CSS3.svg',
+  'Docker.svg',
+  'Dribbble.svg',
+  'GCP.svg',
+  'Git.svg',
+  'GitHub.svg',
+  'HTML5.svg',
+  'Javascript.svg',
+  'Latex.svg',
+  'Linux.svg',
+  'Matplotlib.svg',
+  'Meta.svg',
+  'MongoDB.svg',
+  'MySQL.svg',
+  'Next.js.svg',
+  'Node.js.svg',
+  'Notion.svg',
+  'Numpy.svg',
+  'OpenCV.svg',
+  'Oracle.svg',
+  'Pandas.svg',
+  'Pinterest.svg',
+  'PostgresSQL.svg',
+  'Power BI.svg',
+  'Powershell.svg',
+  'Python.svg',
+  'PyTorch.svg',
+  'React.svg',
+  'Scipy.svg',
+  'Splunk.svg',
+  'TensorFlow.svg',
+  'Typescript.svg',
+  'Vercel.svg',
+  'Visual Studio Code (VS Code).svg',
+  'Vite.js.svg',
+  'web3js.svg',
+  'Wireshark.svg'
 ];
 
+const logoModules = import.meta.glob('../assets/Logos/*.svg', {
+  eager: true,
+  import: 'default'
+});
+
+const techNameFromFile = (fileName) =>
+  fileName
+    .replace(/\.svg$/i, '')
+    .replace(/\s*\(VS Code\)/i, '')
+    .replace(/\bDymanoDB\b/i, 'DynamoDB');
+
+// Uses the exact SVG logos uploaded by the user.
+const TECHS = LOGO_FILES.map((fileName) => ({
+  name: techNameFromFile(fileName),
+  logoUrl: logoModules[`../assets/Logos/${fileName}`]
+})).filter((tech) => tech.logoUrl);
+
+const textureLoader = new THREE.TextureLoader();
+
 /**
- * Creates a valid Decal Texture from React Icons safely mapped as Base64 SVGs.
+ * Loads the exact SVG logo as a decal texture without recoloring.
  */
-const getIconTexture = (IconComponent, color) => {
+const getLogoTexture = (logoUrl) => {
   try {
-    const rawSvg = renderToString(<IconComponent size={256} color={color} style={{color: color}} />);
-    let svgString = rawSvg.replace(/currentColor/g, color);
-    if (!svgString.includes('xmlns="http://www.w3.org/2000/svg"')) {
-      svgString = svgString.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-    }
-    const b64 = btoa(unescape(encodeURIComponent(svgString)));
-    const src = `data:image/svg+xml;base64,${b64}`;
-    const tex = new THREE.TextureLoader().load(src);
+    const tex = textureLoader.load(logoUrl);
     tex.anisotropy = 16;
+    tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   } catch (error) {
-    console.error("SVG Texture error", error);
+    console.error('SVG texture load error', error);
     return new THREE.Texture();
   }
 };
 
 function Ball({ tech, bData, meshRef }) {
-  const decalTex = useMemo(() => getIconTexture(tech.Icon, tech.color), [tech]);
+  const decalTex = useMemo(() => getLogoTexture(tech.logoUrl), [tech.logoUrl]);
 
   return (
     <mesh ref={meshRef} castShadow receiveShadow>

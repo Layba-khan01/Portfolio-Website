@@ -1,281 +1,487 @@
-import { useMemo, useRef, useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
-export default function NativeCharacter({ sceneType }) {
-  const { group, head, lArm, rArm, hairTail } = useMemo(() => {
-    function mats() {
-      const S = (v) => new THREE.MeshStandardMaterial(v);
-      return {
-        // Fair skin as in the reference image
-        skin: S({ color: 0xfce0cf, roughness: 0.4, metalness: 0.1 }),
-        // Warm brown hair
-        hair: S({ color: 0x5c3a21, roughness: 0.7, metalness: 0.1 }),
-        // Dark grey cap
-        cap: S({ color: 0x222222, roughness: 0.9, metalness: 0.1 }),
-        // Black T-shirt
-        top: S({ color: 0x1d1d1f, roughness: 0.8 }),
-        eye: S({ color: 0xffffff }),
-        iris: S({ color: 0x1a1a1a }),
-        pupil: S({ color: 0x000000 }),
-        lip: S({ color: 0xd98c8c, roughness: 0.5 }), // Small simple smile
-        watch: S({ color: 0x444444, roughness: 0.6 }), // Watch/Wristband
-        logo: S({ color: 0x888888, roughness: 0.5 }) // Gray dash logo on chest
-      };
-    }
-    
-    const m = mats();
-    const g = new THREE.Group();
-    const add = (mesh, x, y, z, rx, ry, rz, sx, sy, sz) => {
-      if (x !== undefined) mesh.position.set(x, y, z);
-      if (rx !== undefined) mesh.rotation.set(rx, ry, rz);
-      if (sx !== undefined) mesh.scale.set(sx, sy, sz);
-      mesh.castShadow = true;
-      g.add(mesh);
-      return mesh;
-    };
-    
-    const assignPos = (mesh, x, y, z) => {
-      mesh.position.set(x, y, z);
-      return mesh;
-    };
+const SCENE_POSES = {
+  hero: {
+    position: [0, -0.48, 0],
+    rotation: [0, 0, 0],
+    bobSpeed: 1.0,
+    bobAmount: 0.02,
+    swaySpeed: 0.55,
+    swayAmount: 0.05,
+    armLift: 0.04
+  },
+  about: {
+    position: [-0.08, -0.86, 0],
+    rotation: [0, 0.06, 0],
+    bobSpeed: 0.85,
+    bobAmount: 0.012,
+    swaySpeed: 0.35,
+    swayAmount: 0.03,
+    armLift: 0.02
+  },
+  whatido: {
+    position: [0, -0.86, 0.1],
+    rotation: [0.04, 0, 0],
+    bobSpeed: 0.9,
+    bobAmount: 0.012,
+    swaySpeed: 0.45,
+    swayAmount: 0.03,
+    armLift: 0.18
+  },
+  github: {
+    position: [0.08, -0.86, 0],
+    rotation: [-0.04, 0, 0],
+    bobSpeed: 0.8,
+    bobAmount: 0.01,
+    swaySpeed: 0.4,
+    swayAmount: 0.025,
+    armLift: 0.06
+  },
+  contact: {
+    position: [0, -0.86, 0],
+    rotation: [0, 0, 0],
+    bobSpeed: 0.95,
+    bobAmount: 0.015,
+    swaySpeed: 0.4,
+    swayAmount: 0.04,
+    armLift: 0.28
+  }
+};
 
-    // --- HEAD GROUP --- //
-    // To allow the entire head assembly (cap, hair, face) to rotate together
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.45, 0); // Neck pivot point
-    g.add(headGroup);
+const SCENE_ORDER = ['hero', 'about', 'whatido', 'github', 'contact'];
 
-    const headMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.35, 32), m.skin);
-    headMesh.position.set(0, 0.15, 0);
-    // Bevel the head edges using spheres to give it that soft squarish "pop mart" chibi look
-    const headTop = new THREE.Mesh(new THREE.SphereGeometry(0.24, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m.skin);
-    headTop.position.set(0, 0.32, 0);
-    const headBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), m.skin);
-    headBot.position.set(0, -0.02, 0);
-    headGroup.add(headMesh, headTop, headBot);
+const lerpPose = (a, b, t) => ({
+  position: [
+    THREE.MathUtils.lerp(a.position[0], b.position[0], t),
+    THREE.MathUtils.lerp(a.position[1], b.position[1], t),
+    THREE.MathUtils.lerp(a.position[2], b.position[2], t)
+  ],
+  rotation: [
+    THREE.MathUtils.lerp(a.rotation[0], b.rotation[0], t),
+    THREE.MathUtils.lerp(a.rotation[1], b.rotation[1], t),
+    THREE.MathUtils.lerp(a.rotation[2], b.rotation[2], t)
+  ],
+  bobSpeed: THREE.MathUtils.lerp(a.bobSpeed, b.bobSpeed, t),
+  bobAmount: THREE.MathUtils.lerp(a.bobAmount, b.bobAmount, t),
+  swaySpeed: THREE.MathUtils.lerp(a.swaySpeed, b.swaySpeed, t),
+  swayAmount: THREE.MathUtils.lerp(a.swayAmount, b.swayAmount, t),
+  armLift: THREE.MathUtils.lerp(a.armLift, b.armLift, t)
+});
 
-    // --- CAP --- //
-    // Cap dome
-    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.25, 32, 16, 0, Math.PI * 2, 0, Math.PI / 1.8), m.cap);
-    capDome.position.set(0, 0.16, 0);
-    capDome.scale.set(1.0, 0.9, 1.05);
-    headGroup.add(capDome);
-    // Cap bill
-    const capBill = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 32), m.cap);
-    capBill.position.set(0, 0.12, 0.12);
-    capBill.scale.set(1, 1, 0.7);
-    headGroup.add(capBill);
+const getTimelinePose = (progress) => {
+  const p = THREE.MathUtils.clamp(progress, 0, 1);
+  const segCount = SCENE_ORDER.length - 1;
+  const scaled = p * segCount;
+  const index = Math.min(segCount - 1, Math.floor(scaled));
+  const local = scaled - index;
+  const eased = local * local * (3 - 2 * local);
+  const poseA = SCENE_POSES[SCENE_ORDER[index]];
+  const poseB = SCENE_POSES[SCENE_ORDER[index + 1]];
+  return lerpPose(poseA, poseB, eased);
+};
 
-    // --- HAIR --- //
-    // Side ponytail on the character's right side (viewer's left context based on image)
-    const hairTail = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.06, 16, 32, Math.PI), m.hair);
-    hairTail.position.set(-0.25, -0.05, -0.05); // Viewer's left
-    hairTail.rotation.set(0, 0, -Math.PI / 2.5);
-    hairTail.scale.set(1, 1.5, 0.5);
-    headGroup.add(hairTail);
-    // Hair tufts on sides
-    const lSideHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.1), m.hair);
-    lSideHair.position.set(-0.24, 0.05, 0.05); lSideHair.rotation.z = -0.2; headGroup.add(lSideHair);
-    const rSideHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.1), m.hair);
-    rSideHair.position.set(0.24, 0.05, 0.05); rSideHair.rotation.z = 0.2; headGroup.add(rSideHair);
-
-    // --- FACE --- //
-    // Large Eyes
-    [-0.1, 0.1].forEach(x => {
-      // Eye White
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 24), m.eye);
-      eye.position.set(x, 0.1, 0.22);
-      eye.scale.set(1, 0.8, 0.4);
-      headGroup.add(eye);
-      // Iris & Pupil (Dark with highlights usually)
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), m.iris);
-      iris.position.set(x, 0.1, 0.235);
-      iris.scale.set(1, 0.8, 0.3);
-      headGroup.add(iris);
-      
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 16, 16), m.pupil);
-      pupil.position.set(x, 0.1, 0.242);
-      pupil.scale.set(1, 0.8, 0.2);
-      headGroup.add(pupil);
-    });
-
-    // Nose (tiny)
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), m.skin);
-    nose.position.set(0, 0.04, 0.24);
-    nose.scale.set(1, 0.6, 1);
-    headGroup.add(nose);
-
-    // Mouth (tiny smile)
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 8, 16, Math.PI), m.lip);
-    lip.position.set(0, 0.01, 0.235);
-    lip.rotation.z = Math.PI; // flip to smile
-    headGroup.add(lip);
-
-    // --- UPPER BODY --- //
-    // Neck
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), m.skin), 0, 1.35, 0);
-
-    // T-Shirt Torso
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.22), m.top);
-    // Subdivide and smooth torso for rounded shirt look
-    add(torso, 0, 1.15, 0);
-
-    // Chest Dash Logo (Grey)
-    const logo = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.02), m.logo);
-    add(logo, 0.08, 1.25, 0.115);
-
-    // Shoulders (T-shirt sleeves)
-    [-1, 1].forEach(s => {
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16, 0, Math.PI), m.top);
-      sh.rotation.z = s * Math.PI / 2; 
-      sh.position.set(s * 0.22, 1.3, 0); 
-      g.add(sh);
-      
-      // Sleeve extension
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.15, 16), m.top);
-      sleeve.rotation.z = s * 0.4;
-      sleeve.position.set(s * 0.27, 1.22, 0);
-      g.add(sleeve);
-    });
-
-    // --- ARMS --- //
-    function makeArm(side) {
-      const ag = new THREE.Group();
-      // Upper arm skin
-      ag.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.2, 12), m.skin), 0, -0.1, 0));
-      // Elbow
-      ag.add(assignPos(new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), m.skin), 0, -0.21, 0));
-      // Lower arm skin
-      ag.add(assignPos(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.2, 12), m.skin), 0, -0.32, 0));
-      
-      // Hands
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), m.skin);
-      hand.scale.set(1, 0.8, 0.6); 
-      ag.add(assignPos(hand, 0, -0.45, 0));
-      
-      // Wrist Accessory (Watch on left wrist - side = -1)
-      if (side === -1) {
-        const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 16), m.watch);
-        // Face of watch
-        const face = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), m.watch);
-        face.position.set(0.04, 0, 0);
-        watch.add(face);
-        ag.add(assignPos(watch, 0, -0.4, 0));
-      } else if (side === 1) {
-         // Thin black wristband on right wrist
-         const band = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.015, 16), m.cap);
-         ag.add(assignPos(band, 0, -0.4, 0));
-      }
-
-      ag.position.set(side * 0.31, 1.2, 0);
-      return ag;
-    }
-    const lArm = makeArm(-1), rArm = makeArm(1);
-    g.add(lArm, rArm);
-
-    // NOTE: Legs are actively EXCLUDED as per user instruction "wherever you are showing the lower profile... I want the upper body".
-
-    return { group: g, head: headGroup, lArm, rArm, hairTail };
-  }, []);
-
-  const [phase, setPhase] = useState('walking');
+export default function NativeCharacter({ sceneType, timelineProgress }) {
+  const rootRef = useRef(null);
+  const headRef = useRef(null);
+  const ponyRef = useRef(null);
+  const leftArmRef = useRef(null);
+  const rightArmRef = useRef(null);
+  const sceneElapsedRef = useRef(0);
+  const [phase, setPhase] = useState('idle');
 
   useEffect(() => {
-    // Initial poses based on sceneType
-    // All scenes will now frame ONLY the upper body. We shift the group down significantly.
-    group.position.y = -0.8; // Lower the whole model so the upper body is centered
+    sceneElapsedRef.current = 0;
+    if (sceneType === 'about' || sceneType === 'contact') {
+      setPhase('enter');
+      return;
+    }
+    setPhase('idle');
+  }, [sceneType]);
 
-    if (sceneType === 'about') {
-      group.position.set(3.5, -0.8, 0);
-      group.rotation.y = -Math.PI * 0.4;
-    }
-    if (sceneType === 'whatido') {
-      group.position.set(0, -0.8, 0.12);
-      head.rotation.x = 0.18;
-      lArm.position.set(-0.31, 1.2, 0.1); lArm.rotation.x = Math.PI * 0.42; lArm.rotation.z = 0.22;
-      rArm.position.set(0.31, 1.2, 0.1); rArm.rotation.x = Math.PI * 0.42; rArm.rotation.z = -0.22;
-    }
-    if (sceneType === 'github') {
-      group.position.set(0.08, -0.8, 0);
-      head.rotation.x = -0.14;
-    }
-    if (sceneType === 'contact') {
-      group.position.set(-4, -0.8, 0);
-      group.rotation.y = Math.PI * 0.35;
-    }
-    if (sceneType === 'hero') {
-      group.position.set(0, -0.4, 0); // Center the bust nicely above the text in hero
-    }
-  }, [sceneType, group, head, lArm, rArm]);
+  const figurine = useMemo(() => {
+    const mkMat = (params) => new THREE.MeshStandardMaterial(params);
+    const materials = {
+      skin: mkMat({ color: 0xf6dccf, roughness: 0.5, metalness: 0.01 }),
+      cap: mkMat({ color: 0x1b1d27, roughness: 0.74, metalness: 0.06 }),
+      capSeam: mkMat({ color: 0x2a2d39, roughness: 0.75, metalness: 0.08 }),
+      hair: mkMat({ color: 0x8d5b4a, roughness: 0.68, metalness: 0.05 }),
+      shirt: mkMat({ color: 0x1a1e29, roughness: 0.72, metalness: 0.04 }),
+      pants: mkMat({ color: 0x2f3650, roughness: 0.6, metalness: 0.08 }),
+      pantsSeam: mkMat({ color: 0x4b5573, roughness: 0.65, metalness: 0.03 }),
+      sole: mkMat({ color: 0xb59f8f, roughness: 0.82, metalness: 0.02 }),
+      shoeTop: mkMat({ color: 0xdedee2, roughness: 0.76, metalness: 0.04 }),
+      shoeLace: mkMat({ color: 0x262933, roughness: 0.55, metalness: 0.1 }),
+      watch: mkMat({ color: 0x42475a, roughness: 0.55, metalness: 0.22 }),
+      eyeWhite: mkMat({ color: 0xf1ded6, roughness: 0.55, metalness: 0.0 }),
+      eyeDark: mkMat({ color: 0x2a2528, roughness: 0.25, metalness: 0.1 }),
+      lid: mkMat({ color: 0xf1d3c5, roughness: 0.55, metalness: 0.0 }),
+      blush: mkMat({ color: 0xf2a898, roughness: 0.8, metalness: 0.0 })
+    };
 
-  useFrame(({ clock, pointer }) => {
-    const t = clock.getElapsedTime();
-    
-    // Animate hair tail flowing gently in all scenes
-    hairTail.rotation.x = Math.sin(t * 1.5) * 0.05;
+    const root = new THREE.Group();
+    root.scale.setScalar(1.2);
 
-    if (sceneType === 'hero') {
-      group.position.y = -0.4 + Math.sin(t) * 0.022;
-      group.rotation.y = Math.sin(t * 0.45) * 0.065;
-      
-    // CRITICAL: Head directly tracks the mouse cursor coordinates smoothly
-      // pointer.x goes from -1 to 1 (left to right)
-      // pointer.y goes from -1 to 1 (bottom to top)
-      const targetLookX = -pointer.y * 0.6; // Inverted Y so it looks UP when cursor is UP
-      const targetLookY = pointer.x * 0.9;  // Positive X so it looks RIGHT when cursor is on RIGHT
-      
-      // Smooth interpolation for head tracking
-      head.rotation.x += (targetLookX - head.rotation.x) * 0.1;
-      head.rotation.y += (targetLookY - head.rotation.y) * 0.1;
-      
-      lArm.rotation.x = Math.sin(t) * 0.07;
-      rArm.rotation.x = Math.sin(t + Math.PI) * 0.07;
-    } else if (sceneType === 'about') {
-      if (group.position.x > -0.1) {
-        group.position.x -= 0.045;
-        const w = t * 5;
-        lArm.rotation.x = Math.sin(w + Math.PI) * 0.28; rArm.rotation.x = Math.sin(w) * 0.28;
-        group.rotation.y = -Math.PI * 0.4 + (3.5 - group.position.x) * 0.13;
-        if (group.position.x <= -0.1) { group.position.x = -0.1; group.rotation.y = 0.05; }
-      } else {
-        group.position.y = -0.8 + Math.sin(t * 0.9) * 0.018;
-        group.rotation.y = 0.05 + Math.sin(t * 0.35) * 0.05;
-        head.rotation.y = Math.sin(t * 0.5) * 0.08;
-        lArm.rotation.x = 0; rArm.rotation.x = 0;
+    const body = new THREE.Group();
+    body.position.set(0, 0.65, 0);
+    root.add(body);
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.24, 0.02);
+    body.add(headPivot);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.41, 46, 40), materials.skin);
+    head.scale.set(1.08, 0.9, 1.0);
+    head.position.set(0, 0.02, 0);
+    head.castShadow = true;
+    headPivot.add(head);
+
+    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.048, 18, 16), materials.skin);
+    earL.scale.set(0.68, 0.86, 0.55);
+    earL.position.set(-0.405, -0.03, 0.02);
+    const earR = earL.clone();
+    earR.position.x = 0.39;
+    headPivot.add(earL, earR);
+
+    const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 10), materials.blush);
+    cheekL.position.set(-0.18, -0.06, 0.29);
+    const cheekR = cheekL.clone();
+    cheekR.position.x = 0.18;
+    headPivot.add(cheekL, cheekR);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), materials.skin);
+    nose.scale.set(1, 0.7, 0.8);
+    nose.position.set(0, -0.01, 0.33);
+    headPivot.add(nose);
+
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 8, 16, Math.PI), materials.blush);
+    mouth.rotation.set(0.1, 0, Math.PI);
+    mouth.position.set(0, -0.135, 0.315);
+    headPivot.add(mouth);
+
+    const makeEye = (x, side) => {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(x, -0.015, 0.31);
+      eyeGroup.rotation.z = side * 0.045;
+
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.06, 18, 18), materials.eyeWhite);
+      sclera.scale.set(1.42, 0.56, 0.27);
+      sclera.position.z = -0.01;
+
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 18), materials.eyeDark);
+      iris.scale.set(1.06, 0.72, 0.3);
+      iris.position.set(0.0, -0.013, 0.015);
+
+      const pupilSpec = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.0 }));
+      pupilSpec.position.set(0.012, 0.006, 0.03);
+
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 16), materials.lid);
+      lid.scale.set(1.45, 0.48, 0.22);
+      lid.position.set(0, 0.02, 0.02);
+
+      eyeGroup.add(sclera, iris, lid, pupilSpec);
+      return eyeGroup;
+    };
+    headPivot.add(makeEye(-0.14, -1), makeEye(0.14, 1));
+
+    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.365, 42, 28, 0, Math.PI * 2, 0, Math.PI / 1.8), materials.cap);
+    capTop.scale.set(1.09, 0.82, 1.06);
+    capTop.position.set(0, 0.205, 0.02);
+    capTop.castShadow = true;
+    headPivot.add(capTop);
+
+    const capBill = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.265, 0.04, 36), materials.cap);
+    capBill.rotation.set(Math.PI / 1.98, 0, 0);
+    capBill.scale.set(1.08, 0.26, 0.8);
+    capBill.position.set(0, 0.04, 0.235);
+    capBill.castShadow = true;
+    headPivot.add(capBill);
+
+    const capLip = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.008, 10, 24, Math.PI), materials.capSeam);
+    capLip.rotation.set(1.5, 0, 0);
+    capLip.position.set(0, 0.038, 0.265);
+    headPivot.add(capLip);
+
+    const capButton = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 16), materials.cap);
+    capButton.position.set(0, 0.345, 0.01);
+    headPivot.add(capButton);
+
+    const seamTop = new THREE.Vector3(0, 0.34, 0.01);
+    [
+      new THREE.Vector3(0, 0.19, 0.33),
+      new THREE.Vector3(0.26, 0.2, 0.14),
+      new THREE.Vector3(0.2, 0.2, -0.2),
+      new THREE.Vector3(-0.2, 0.2, -0.2),
+      new THREE.Vector3(-0.26, 0.2, 0.14)
+    ].forEach((rimPt) => {
+      const dir = new THREE.Vector3().subVectors(rimPt, seamTop);
+      const len = dir.length();
+      const seam = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, len, 8), materials.capSeam);
+      seam.position.copy(new THREE.Vector3().addVectors(seamTop, rimPt).multiplyScalar(0.5));
+      seam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      headPivot.add(seam);
+    });
+
+    const sideHairL = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.12, 4, 8), materials.hair);
+    sideHairL.position.set(-0.25, 0.0, 0.11);
+    sideHairL.rotation.set(0.05, 0.22, -0.28);
+    const sideHairR = sideHairL.clone();
+    sideHairR.position.x = 0.25;
+    sideHairR.rotation.z = 0.28;
+    sideHairR.rotation.y = -0.22;
+    headPivot.add(sideHairL, sideHairR);
+
+    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 22), materials.hair);
+    backHair.scale.set(1.02, 0.6, 0.62);
+    backHair.position.set(0, -0.07, -0.2);
+    headPivot.add(backHair);
+
+    const ponyRoot = new THREE.Group();
+    ponyRoot.position.set(-0.17, -0.09, 0.11);
+    headPivot.add(ponyRoot);
+
+    const pony1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 6, 16), materials.hair);
+    pony1.rotation.set(0.05, 0.45, -0.65);
+    pony1.position.set(-0.075, -0.01, 0.03);
+
+    const pony2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.24, 6, 16), materials.hair);
+    pony2.rotation.set(-0.08, 0.5, -0.73);
+    pony2.position.set(-0.12, -0.23, 0.03);
+
+    const ponyTip = new THREE.Mesh(new THREE.SphereGeometry(0.067, 16, 16), materials.hair);
+    ponyTip.scale.set(0.97, 1.72, 0.75);
+    ponyTip.position.set(-0.145, -0.43, 0.05);
+
+    ponyRoot.add(pony1, pony2, ponyTip);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.072, 0.07, 20), materials.skin);
+    neck.position.set(0, 0.94, 0.0);
+    neck.castShadow = true;
+    body.add(neck);
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.225, 0.25, 8, 18), materials.shirt);
+    torso.scale.set(1.0, 0.88, 0.82);
+    torso.position.set(0, 0.6, 0.01);
+    torso.castShadow = true;
+    body.add(torso);
+
+    const chestMark = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.025), new THREE.MeshStandardMaterial({ color: 0xa8aab4, roughness: 0.35, metalness: 0.2 }));
+    chestMark.position.set(0.11, 0.675, 0.195);
+    body.add(chestMark);
+
+    const makeArm = (side) => {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.29, 0.77, 0.02);
+
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.12, 4, 12), materials.shirt);
+      sleeve.rotation.z = side * 0.22;
+      sleeve.position.set(side * 0.015, -0.02, 0);
+
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 4, 10), materials.skin);
+      upper.position.set(side * 0.018, -0.14, 0.01);
+
+      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.14, 4, 10), materials.skin);
+      lower.position.set(side * 0.026, -0.32, 0.01);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 14), materials.skin);
+      hand.scale.set(0.82, 1.0, 0.68);
+      hand.position.set(side * 0.03, -0.45, 0.02);
+
+      arm.add(sleeve, upper, lower, hand);
+      return arm;
+    };
+
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+
+    const leftBand = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 10, 24), materials.cap);
+    leftBand.rotation.set(Math.PI / 2, 0, 0.2);
+    leftBand.position.set(-0.03, -0.37, 0.02);
+    leftArm.add(leftBand);
+
+    const watchBand = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.012, 10, 24), materials.watch);
+    watchBand.rotation.set(Math.PI / 2, 0, -0.2);
+    watchBand.position.set(0.03, -0.37, 0.02);
+    rightArm.add(watchBand);
+
+    const watchFace = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 18), materials.watch);
+    watchFace.rotation.set(Math.PI / 2, 0, 0);
+    watchFace.position.set(0.068, -0.37, 0.02);
+    rightArm.add(watchFace);
+
+    body.add(leftArm, rightArm);
+
+    const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.14, 6, 14), materials.pants);
+    hips.scale.set(1.15, 0.75, 0.9);
+    hips.position.set(0, 0.24, 0.01);
+    hips.castShadow = true;
+    body.add(hips);
+
+    const makeLeg = (side) => {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.11, 0.05, 0.01);
+
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.092, 0.19, 6, 14), materials.pants);
+      thigh.position.set(0, 0.02, 0.0);
+      thigh.castShadow = true;
+
+      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.081, 0.15, 6, 12), materials.pants);
+      calf.position.set(0, -0.195, 0.01);
+      calf.castShadow = true;
+
+      const seam = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.33, 8), materials.pantsSeam);
+      seam.position.set(side * -0.03, -0.13, 0.08);
+      seam.rotation.x = 0.08;
+
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.079, 0.012, 10, 24), materials.pants);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(0, -0.295, 0.02);
+
+      const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.05, 6, 14), materials.shoeTop);
+      shoe.rotation.x = Math.PI / 2;
+      shoe.scale.set(1.12, 0.58, 0.82);
+      shoe.position.set(0, -0.395, 0.08);
+
+      const lace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.01, 0.038), materials.shoeLace);
+      lace.position.set(0, -0.383, 0.114);
+
+      const sole = new THREE.Mesh(new THREE.SphereGeometry(0.086, 16, 14), materials.sole);
+      sole.scale.set(1.15, 0.55, 0.9);
+      sole.position.set(0, -0.42, 0.065);
+
+      leg.add(thigh, calf, seam, cuff, shoe, lace, sole);
+      return leg;
+    };
+
+    const leftLeg = makeLeg(-1);
+    const rightLeg = makeLeg(1);
+    body.add(leftLeg, rightLeg);
+
+    root.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
       }
-    } else if (sceneType === 'whatido') {
-      group.position.y = -0.8 + Math.sin(t * 0.85) * 0.01;
-      head.rotation.y = Math.sin(t * 0.55) * 0.06; 
-      head.rotation.x = 0.18 + Math.sin(t * 0.4) * 0.025;
-      lArm.rotation.x = Math.PI * 0.42 + Math.sin(t * 6) * 0.06;
-      rArm.rotation.x = Math.PI * 0.42 + Math.sin(t * 6 + 0.9) * 0.06;
-    } else if (sceneType === 'github') {
-      head.rotation.x = -0.14 + Math.sin(t * 0.4) * 0.03;
-      head.rotation.y = Math.sin(t * 0.45) * 0.045;
-    } else if (sceneType === 'contact') {
-        if (phase === 'walking') {
-            group.position.x += 0.043;
-            group.rotation.y = Math.PI * 0.35 - group.position.x * 0.09;
-            const w = t * 5;
-            lArm.rotation.x = Math.sin(w + Math.PI) * 0.3; rArm.rotation.x = Math.sin(w) * 0.3;
-            if (group.position.x >= 0) { group.position.x = 0; group.rotation.y = 0; setPhase('waving'); }
-        } else if(phase === 'waving') {
-            group.position.y = -0.8 + Math.sin(t) * 0.02;
-            rArm.rotation.x = -1.62 + Math.sin(t * 6) * 0.55;
-            rArm.rotation.z = -1.3 + Math.sin(t * 6) * 0.35;
-            lArm.rotation.x = 0.06; lArm.rotation.z = 0;
-            head.rotation.y = Math.sin(t * 0.7) * 0.1;
-            if (group.position.y < -0.8 && Math.random() < 0.01) setPhase('folded'); 
-        } else {
-            group.position.y = -0.8 + Math.sin(t * 0.75) * 0.014;
-            group.rotation.y = Math.sin(t * 0.35) * 0.055;
-            head.rotation.y = Math.sin(t * 0.5) * 0.07;
-            rArm.rotation.x = Math.PI * 0.44; rArm.rotation.z = -0.38;
-            lArm.rotation.x = Math.PI * 0.44; lArm.rotation.z = 0.38;
-        }
+    });
+
+    return {
+      root,
+      headPivot,
+      ponyRoot,
+      leftArm,
+      rightArm
+    };
+  }, []);
+
+  useFrame(({ clock, pointer }, delta) => {
+    if (!rootRef.current) return;
+    sceneElapsedRef.current += delta;
+
+    const t = clock.getElapsedTime();
+    const isTimelineDriven = typeof timelineProgress === 'number';
+    const pose = isTimelineDriven
+      ? getTimelinePose(timelineProgress)
+      : (SCENE_POSES[sceneType] || SCENE_POSES.hero);
+    const bob = Math.sin(t * pose.bobSpeed) * pose.bobAmount;
+    const sway = Math.sin(t * pose.swaySpeed) * pose.swayAmount;
+
+    let targetX = pose.position[0];
+    const targetY = pose.position[1] + bob;
+    const targetZ = pose.position[2];
+    const targetRX = pose.rotation[0];
+    const targetRY = pose.rotation[1] + sway;
+    const targetRZ = pose.rotation[2];
+
+    // Staged transitions inspired by the reference portfolio's timeline flow.
+    if (!isTimelineDriven && phase === 'enter' && sceneType === 'about') {
+      const p = Math.min(sceneElapsedRef.current / 1.8, 1);
+      const eased = p * p * (3 - 2 * p);
+      targetX = THREE.MathUtils.lerp(2.8, pose.position[0], eased);
+      if (leftArmRef.current && rightArmRef.current) {
+        leftArmRef.current.rotation.x = Math.sin(t * 5 + Math.PI) * 0.28;
+        rightArmRef.current.rotation.x = Math.sin(t * 5) * 0.28;
+      }
+      if (p >= 1) {
+        setPhase('idle');
+      }
+    }
+
+    if (!isTimelineDriven && phase === 'enter' && sceneType === 'contact') {
+      const p = Math.min(sceneElapsedRef.current / 1.6, 1);
+      const eased = p * p * (3 - 2 * p);
+      targetX = THREE.MathUtils.lerp(-2.9, pose.position[0], eased);
+      if (leftArmRef.current && rightArmRef.current) {
+        leftArmRef.current.rotation.x = Math.sin(t * 5 + Math.PI) * 0.3;
+        rightArmRef.current.rotation.x = Math.sin(t * 5) * 0.3;
+      }
+      if (p >= 1) {
+        sceneElapsedRef.current = 0;
+        setPhase('wave');
+      }
+    }
+
+    if (!isTimelineDriven && phase === 'wave' && sceneType === 'contact' && sceneElapsedRef.current > 2.3) {
+      setPhase('idle');
+    }
+
+    rootRef.current.position.x = THREE.MathUtils.damp(rootRef.current.position.x, targetX, 5.5, delta);
+    rootRef.current.position.y = THREE.MathUtils.damp(rootRef.current.position.y, targetY, 5.5, delta);
+    rootRef.current.position.z = THREE.MathUtils.damp(rootRef.current.position.z, targetZ, 5.5, delta);
+
+    rootRef.current.rotation.x = THREE.MathUtils.damp(rootRef.current.rotation.x, targetRX, 5.2, delta);
+    rootRef.current.rotation.y = THREE.MathUtils.damp(rootRef.current.rotation.y, targetRY, 5.2, delta);
+    rootRef.current.rotation.z = THREE.MathUtils.damp(rootRef.current.rotation.z, targetRZ, 5.2, delta);
+
+    if (headRef.current) {
+      const heroFocus = isTimelineDriven
+        ? THREE.MathUtils.clamp(1 - (timelineProgress || 0) * 4, 0, 1)
+        : (sceneType === 'hero' ? 1 : 0);
+      const heroTrackX = -pointer.y * 0.22 * heroFocus + Math.sin(t * 0.35) * 0.04 * (1 - heroFocus);
+      const heroTrackY = pointer.x * 0.3 * heroFocus + Math.sin(t * 0.25) * 0.05 * (1 - heroFocus);
+      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, heroTrackX, 0.12);
+      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, heroTrackY, 0.12);
+    }
+
+    if (ponyRef.current) {
+      const ponySwing = Math.sin(t * 1.8) * 0.09;
+      ponyRef.current.rotation.z = THREE.MathUtils.lerp(ponyRef.current.rotation.z, -0.22 + ponySwing, 0.16);
+      ponyRef.current.rotation.x = THREE.MathUtils.lerp(ponyRef.current.rotation.x, Math.sin(t * 1.2) * 0.06, 0.16);
+    }
+
+    const armWave = Math.sin(t * 1.2) * 0.03;
+    if (leftArmRef.current) {
+      const leftTarget = pose.armLift + armWave * 0.5;
+      leftArmRef.current.rotation.x = THREE.MathUtils.lerp(leftArmRef.current.rotation.x, leftTarget, 0.14);
+      leftArmRef.current.rotation.z = THREE.MathUtils.lerp(leftArmRef.current.rotation.z, 0.08, 0.14);
+    }
+    if (rightArmRef.current) {
+      let rightExtra = armWave;
+      const contactWeight = isTimelineDriven
+        ? THREE.MathUtils.smoothstep(timelineProgress || 0, 0.82, 1)
+        : (sceneType === 'contact' ? 1 : 0);
+      if ((sceneType === 'contact' && phase === 'wave') || (isTimelineDriven && contactWeight > 0.45)) {
+        rightExtra = -1.45 + Math.sin(t * 6.2) * 0.55;
+      } else if (sceneType === 'contact' || (isTimelineDriven && contactWeight > 0)) {
+        rightExtra = Math.sin(t * 5.2) * (0.25 * Math.max(contactWeight, 0.2));
+      }
+      const rightTarget = pose.armLift + rightExtra;
+      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(rightArmRef.current.rotation.x, rightTarget, 0.14);
+      const waveMode = (sceneType === 'contact' && phase === 'wave') || (isTimelineDriven && contactWeight > 0.45);
+      rightArmRef.current.rotation.z = THREE.MathUtils.lerp(rightArmRef.current.rotation.z, waveMode ? -1.2 : -0.08, 0.14);
     }
   });
 
-  return <primitive object={group} />;
+  return (
+    <primitive
+      object={figurine.root}
+      ref={(obj) => {
+        rootRef.current = obj;
+        headRef.current = figurine.headPivot;
+        ponyRef.current = figurine.ponyRoot;
+        leftArmRef.current = figurine.leftArm;
+        rightArmRef.current = figurine.rightArm;
+      }}
+    />
+  );
 }

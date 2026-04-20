@@ -604,6 +604,102 @@ section {
 .gh-cell[data-level="3"] { background: rgba(192, 132, 252, 0.7); }
 .gh-cell[data-level="4"] { background: var(--accent); }
 
+.gh-cell[data-outyear="1"] {
+  opacity: 0.35;
+}
+
+.gh-heatmap-shell {
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  padding: 0.85rem;
+  background: radial-gradient(circle at 40% 0%, rgba(192, 132, 252, 0.1), rgba(13, 13, 20, 0.5) 50%);
+  margin-bottom: 1rem;
+}
+
+.gh-heatmap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.7rem;
+}
+
+.gh-year-nav {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.gh-year-btn {
+  border: 1px solid var(--border);
+  background: rgba(192, 132, 252, 0.08);
+  color: var(--muted);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  padding: 0.22rem 0.56rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.gh-year-btn:hover,
+.gh-year-btn.active {
+  color: #f2eaff;
+  background: rgba(192, 132, 252, 0.24);
+  border-color: rgba(192, 132, 252, 0.55);
+}
+
+.gh-grid {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 0.45rem;
+}
+
+.gh-months {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  gap: 3px;
+  font-size: 0.74rem;
+  color: #9f88cb;
+  margin-top: 0.35rem;
+  user-select: none;
+}
+
+.gh-months span {
+  white-space: nowrap;
+  transform: translateX(-4px);
+}
+
+.gh-contrib-stats {
+  margin-top: 0.7rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.gh-contrib-pill {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  background: rgba(192, 132, 252, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.gh-contrib-pill strong {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.95rem;
+  color: #f1e8ff;
+}
+
+.gh-contrib-pill span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .gh-stats {
   display: flex;
   gap: 2rem;

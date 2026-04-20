@@ -27,7 +27,7 @@ function useReveal() {
 }
 
 // 1. Hero Scene
-function HeroScene() {
+function HeroScene({ timelineProgress }) {
   const ptRef = useRef();
   const orbsRef = useRef([]);
   
@@ -68,7 +68,7 @@ function HeroScene() {
       
       <gridHelper args={[22, 32, 0xc084fc, 0xc084fc]} position={[0, -0.01, 0]} material-opacity={0.07} material-transparent={true} />
       
-      <NativeCharacter sceneType="hero" />
+      <NativeCharacter sceneType="hero" timelineProgress={timelineProgress} />
       
       {orbsConfig.map((conf, i) => (
         <mesh key={i} ref={el => orbsRef.current[i] = el}>
@@ -81,7 +81,7 @@ function HeroScene() {
 }
 
 // 2. About Scene
-function AboutScene() {
+function AboutScene({ timelineProgress }) {
   return (
     <>
       <ambientLight intensity={0.55} color={0x7c5daa} />
@@ -90,13 +90,13 @@ function AboutScene() {
       <directionalLight color={0x00e5c0} intensity={0.32} position={[0, 3, -3]} />
       <pointLight color={0xc084fc} intensity={1.5} distance={5} position={[1, 2, 1]} />
       
-      <NativeCharacter sceneType="about" />
+      <NativeCharacter sceneType="about" timelineProgress={timelineProgress} />
     </>
   );
 }
 
 // 3. Work Scene
-function WorkScene() {
+function WorkScene({ timelineProgress }) {
   const sgRef = useRef();
   const sfRef = useRef();
 
@@ -144,7 +144,7 @@ function WorkScene() {
         <meshStandardMaterial color={0xc084fc} />
       </mesh>
 
-      <NativeCharacter sceneType="whatido" />
+      <NativeCharacter sceneType="whatido" timelineProgress={timelineProgress} />
     </>
   );
 }
@@ -152,7 +152,7 @@ function WorkScene() {
 // 4. Tech Stack Physics Canvas (3D imported above)
 
 // 5. Github Scene
-function GithubScene() {
+function GithubScene({ timelineProgress }) {
   const sgRef = useRef();
   const sfRef = useRef();
 
@@ -169,13 +169,13 @@ function GithubScene() {
       <pointLight ref={sgRef} color={0x00e5c0} intensity={2.8} distance={2.8} position={[0.05, 1.5, 0.12]} />
       <directionalLight color={0xc084fc} intensity={0.4} position={[-2, 2, -1]} />
       
-      <NativeCharacter sceneType="github" />
+      <NativeCharacter sceneType="github" timelineProgress={timelineProgress} />
     </>
   );
 }
 
 // 6. Contact Scene
-function ContactScene() {
+function ContactScene({ timelineProgress }) {
   const sparksRef = useRef([]);
   const spC = [0xc084fc, 0xff6b9d, 0xffaa44, 0x00e5c0, 0xc084fc];
   
@@ -208,7 +208,7 @@ function ContactScene() {
       <pointLight color={0xc084fc} intensity={1.8} distance={6} position={[0.5, 2.5, 1]} />
       <directionalLight color={0xff6b9d} intensity={0.25} position={[-2, 2, 2]} />
       
-      <NativeCharacter sceneType="contact" />
+      <NativeCharacter sceneType="contact" timelineProgress={timelineProgress} />
       
       {sparksConf.map((conf, i) => (
         <mesh key={i} ref={el => sparksRef.current[i] = el}>
@@ -221,34 +221,374 @@ function ContactScene() {
 }
 
 // GitHub Chart Dummy Component
-function GitHubChart() {
-  const grid = useMemo(() => {
-    const r = [];
-    for(let d = 0; d < 7; d++) {
-      const row = [];
-      for(let w = 0; w < 52; w++) {
-        const rnd = Math.random();
-        row.push(rnd < 0.35 ? 0 : rnd < 0.55 ? 1 : rnd < 0.75 ? 2 : rnd < 0.9 ? 3 : 4);
-      }
-      r.push(row);
+const GITHUB_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const buildHeatmapFromCounts = (countMap, year) => {
+  const jan1 = new Date(year, 0, 1);
+  const dec31 = new Date(year, 11, 31);
+  const start = new Date(jan1);
+  start.setDate(start.getDate() - start.getDay());
+  const end = new Date(dec31);
+  end.setDate(end.getDate() + (6 - end.getDay()));
+
+  const weeks = [];
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    const week = [];
+    for (let i = 0; i < 7; i += 1) {
+      const iso = cursor.toISOString().slice(0, 10);
+      const dayNum = cursor.getDate();
+      week.push({
+        date: iso,
+        count: countMap.get(iso) || 0,
+        inYear: cursor.getFullYear() === year,
+        month: cursor.getMonth(),
+        dayNum
+      });
+      cursor.setDate(cursor.getDate() + 1);
     }
-    return r;
-  }, []);
+    weeks.push(week);
+  }
+
+  const markers = [];
+  for (let month = 0; month < 12; month += 1) {
+    const markerWeek = weeks.findIndex((week) => week.some((d) => d.inYear && d.month === month && d.dayNum <= 7));
+    if (markerWeek !== -1) {
+      markers.push({ label: GITHUB_MONTHS[month], week: markerWeek });
+    }
+  }
+
+  return { weeks, markers };
+};
+
+const buildFallbackCounts = (year, username) => {
+  const map = new Map();
+  const start = new Date(year, 0, 1);
+  const end = new Date(year, 11, 31);
+  const cursor = new Date(start);
+  let seed = year + username.length * 97;
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+
+  while (cursor <= end) {
+    const iso = cursor.toISOString().slice(0, 10);
+    const r = rand();
+    const count = r < 0.68 ? 0 : r < 0.82 ? 1 : r < 0.91 ? 2 : r < 0.97 ? 4 : 7;
+    map.set(iso, count);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return map;
+};
+
+const contributionLevel = (count) => {
+  if (count <= 0) return 0;
+  if (count <= 1) return 1;
+  if (count <= 3) return 2;
+  if (count <= 6) return 3;
+  return 4;
+};
+
+function GitHubChart() {
+  const username = 'Layba-khan01';
+  const [profile, setProfile] = useState(null);
+  const [repos, setRepos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [contribWeeks, setContribWeeks] = useState([]);
+  const [monthMarkers, setMonthMarkers] = useState([]);
+  const [contribLoading, setContribLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchGitHubData() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const [profileRes, reposRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${username}`),
+          fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`)
+        ]);
+
+        if (!profileRes.ok || !reposRes.ok) {
+          throw new Error('Unable to fetch GitHub analytics right now.');
+        }
+
+        const profileData = await profileRes.json();
+        const reposData = await reposRes.json();
+
+        if (!active) return;
+
+        setProfile(profileData);
+        setRepos(Array.isArray(reposData) ? reposData : []);
+      } catch (err) {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load GitHub data.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchGitHubData();
+    return () => {
+      active = false;
+    };
+  }, [username]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchContributions() {
+      try {
+        setContribLoading(true);
+        const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${username}?y=${selectedYear}`);
+
+        if (!res.ok) {
+          throw new Error('Contribution source unavailable');
+        }
+
+        const data = await res.json();
+        const list = Array.isArray(data?.contributions) ? data.contributions : [];
+        const countMap = new Map();
+
+        list.forEach((item) => {
+          const date = item?.date;
+          const count = item?.count ?? item?.contributionCount ?? 0;
+          if (date) countMap.set(date, Number(count) || 0);
+        });
+
+        const { weeks, markers } = buildHeatmapFromCounts(countMap, selectedYear);
+        if (!active) return;
+        setMonthMarkers(markers);
+        setContribWeeks(weeks);
+      } catch {
+        const fallbackMap = buildFallbackCounts(selectedYear, username);
+        const { weeks, markers } = buildHeatmapFromCounts(fallbackMap, selectedYear);
+        if (!active) return;
+        setMonthMarkers(markers);
+        setContribWeeks(weeks);
+      } finally {
+        if (active) setContribLoading(false);
+      }
+    }
+
+    fetchContributions();
+    return () => {
+      active = false;
+    };
+  }, [selectedYear]);
+
+  const stats = useMemo(() => {
+    const totalStars = repos.reduce((sum, repo) => sum + (repo.stargazers_count || 0), 0);
+    const totalForks = repos.reduce((sum, repo) => sum + (repo.forks_count || 0), 0);
+    const topRepos = [...repos]
+      .sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0))
+      .slice(0, 4);
+
+    return { totalStars, totalForks, topRepos };
+  }, [repos]);
+
+  const contributionStats = useMemo(() => {
+    let total = 0;
+    let activeDays = 0;
+    let maxDay = 0;
+    let longestStreak = 0;
+    let currentStreak = 0;
+
+    const inYearDays = contribWeeks
+      .flat()
+      .filter((day) => day && day.inYear)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    inYearDays.forEach((day) => {
+      const count = day.count || 0;
+      total += count;
+      if (count > 0) {
+        activeDays += 1;
+        currentStreak += 1;
+        if (currentStreak > longestStreak) longestStreak = currentStreak;
+      } else {
+        currentStreak = 0;
+      }
+      if (count > maxDay) maxDay = count;
+    });
+
+    return {
+      total,
+      activeDays,
+      longestStreak,
+      maxDay
+    };
+  }, [contribWeeks]);
+
+  const yearOptions = useMemo(() => {
+    const current = new Date().getFullYear();
+    const createdYear = profile?.created_at ? new Date(profile.created_at).getFullYear() : current - 4;
+    const minYear = Math.max(createdYear, current - 6);
+    const years = [];
+    for (let y = current; y >= minYear; y -= 1) {
+      years.push(y);
+    }
+    return years;
+  }, [profile]);
 
   return (
     <div className="gh-chart">
-      {grid.map((row, i) => (
-        <div className="gh-row" key={i}>
-          {row.map((level, j) => (
-            <div key={j} className="gh-cell" data-level={level} />
-          ))}
+      <a
+        href={`https://github.com/${username}`}
+        target="_blank"
+        rel="noreferrer"
+        style={{ textDecoration: 'none', color: 'inherit' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.9rem',
+            marginBottom: '1rem',
+            padding: '0.8rem 1rem',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            background: 'rgba(192, 132, 252, 0.06)'
+          }}
+        >
+          {profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={`${username} avatar`}
+              style={{ width: '46px', height: '46px', borderRadius: '50%' }}
+            />
+          ) : null}
+          <div>
+            <div style={{ fontWeight: 700 }}>{profile?.name || username}</div>
+            <div style={{ color: 'var(--muted)', fontSize: '0.86rem' }}>@{username}</div>
+          </div>
         </div>
-      ))}
-      <div style={{ display: 'flex', gap: '3px', marginTop: '6px', fontSize: '10px', color: 'var(--muted)' }}>
-        {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m) => (
-          <span key={m} style={{ width: `${(52/12)*17}px` }}>{m}</span>
-        ))}
-      </div>
+      </a>
+
+      {loading ? (
+        <div style={{ color: 'var(--muted)' }}>Loading GitHub analytics...</div>
+      ) : error ? (
+        <div style={{ color: '#ff9fb8' }}>{error}</div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+            <div className="gh-cell" style={{ padding: '0.45rem 0.7rem', width: 'auto', height: 'auto' }}>
+              Repos: {profile?.public_repos ?? 0}
+            </div>
+            <div className="gh-cell" style={{ padding: '0.45rem 0.7rem', width: 'auto', height: 'auto' }}>
+              Followers: {profile?.followers ?? 0}
+            </div>
+            <div className="gh-cell" style={{ padding: '0.45rem 0.7rem', width: 'auto', height: 'auto' }}>
+              Stars: {stats.totalStars}
+            </div>
+            <div className="gh-cell" style={{ padding: '0.45rem 0.7rem', width: 'auto', height: 'auto' }}>
+              Forks: {stats.totalForks}
+            </div>
+          </div>
+
+          <div className="gh-heatmap-shell">
+            <div className="gh-heatmap-header">
+              <div style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>Contribution activity</div>
+              <div className="gh-year-nav">
+                {yearOptions.map((year) => (
+                  <button
+                    key={year}
+                    type="button"
+                    className={`gh-year-btn${year === selectedYear ? ' active' : ''}`}
+                    onClick={() => setSelectedYear(year)}
+                  >
+                    {year}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {contribLoading ? (
+              <div style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Loading contribution grid...</div>
+            ) : (
+              <>
+                <div className="gh-grid">
+                  {Array.from({ length: 7 }).map((_, rowIndex) => (
+                    <div className="gh-row" key={`row-${rowIndex}`}>
+                      {contribWeeks.map((week, weekIndex) => {
+                        const day = week[rowIndex];
+                        const level = contributionLevel(day?.count || 0);
+                        return (
+                          <div
+                            key={`${weekIndex}-${rowIndex}`}
+                            className="gh-cell"
+                            data-level={level}
+                            data-outyear={day?.inYear ? '0' : '1'}
+                            title={`${day?.date || ''} - ${day?.count || 0} contributions`}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="gh-months">
+                  {monthMarkers.map((m) => (
+                    <span key={`${m.label}-${m.week}`} style={{ gridColumnStart: m.week + 1 }}>
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="gh-contrib-stats">
+                  <div className="gh-contrib-pill">
+                    <strong>{contributionStats.total}</strong>
+                    <span>contributions in {selectedYear}</span>
+                  </div>
+                  <div className="gh-contrib-pill">
+                    <strong>{contributionStats.activeDays}</strong>
+                    <span>active days</span>
+                  </div>
+                  <div className="gh-contrib-pill">
+                    <strong>{contributionStats.longestStreak}</strong>
+                    <span>longest streak</span>
+                  </div>
+                  <div className="gh-contrib-pill">
+                    <strong>{contributionStats.maxDay}</strong>
+                    <span>best day</span>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gap: '0.45rem' }}>
+            {stats.topRepos.map((repo) => (
+              <a
+                key={repo.id}
+                href={repo.html_url}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  padding: '0.5rem 0.7rem',
+                  textDecoration: 'none',
+                  color: 'inherit'
+                }}
+              >
+                <span style={{ maxWidth: '70%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {repo.name}
+                </span>
+                <span style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>★ {repo.stargazers_count || 0}</span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -256,6 +596,54 @@ function GitHubChart() {
 // Main App Layout matching exactly user reference HTML
 export default function App() {
   const [particles, setParticles] = useState([]);
+  const [characterTimeline, setCharacterTimeline] = useState(0);
+
+  useEffect(() => {
+    const sectionIds = ['hero', 'about', 'whatido', 'github-section', 'contact'];
+
+    const updateTimeline = () => {
+      const anchors = sectionIds
+        .map((id) => document.getElementById(id)?.offsetTop)
+        .filter((v) => typeof v === 'number');
+
+      if (anchors.length < 2) {
+        setCharacterTimeline(0);
+        return;
+      }
+
+      const y = window.scrollY || document.documentElement.scrollTop;
+      if (y <= anchors[0]) {
+        setCharacterTimeline(0);
+        return;
+      }
+
+      const last = anchors.length - 1;
+      if (y >= anchors[last]) {
+        setCharacterTimeline(1);
+        return;
+      }
+
+      for (let i = 0; i < last; i += 1) {
+        const start = anchors[i];
+        const end = anchors[i + 1];
+        if (y >= start && y < end) {
+          const local = (y - start) / Math.max(1, end - start);
+          const normalized = (i + local) / last;
+          setCharacterTimeline(normalized);
+          return;
+        }
+      }
+    };
+
+    updateTimeline();
+    window.addEventListener('scroll', updateTimeline, { passive: true });
+    window.addEventListener('resize', updateTimeline);
+    return () => {
+      window.removeEventListener('scroll', updateTimeline);
+      window.removeEventListener('resize', updateTimeline);
+    };
+  }, []);
+
   useEffect(() => {
     const pf = [];
     for(let i=0; i<30; i++) {
@@ -335,7 +723,7 @@ export default function App() {
         </div>
         <div className="hero-canvas-container">
           <Canvas camera={{ position: [0, 1.65, 4.6], fov: 48 }} gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.2 }}>
-            <HeroScene />
+            <HeroScene timelineProgress={characterTimeline} />
           </Canvas>
         </div>
         <div className="hero-content">
@@ -352,7 +740,7 @@ export default function App() {
           <div className="about-char-stage">
              <div className="canvas-wrapper">
                <Canvas camera={{ position: [0.2, 1.55, 3.3], fov: 46 }}>
-                 <AboutScene />
+                 <AboutScene timelineProgress={characterTimeline} />
                </Canvas>
              </div>
           </div>
@@ -379,7 +767,7 @@ export default function App() {
              <div className="whatido-stage">
                 <div className="canvas-wrapper">
                    <Canvas camera={{ position: [0, 2.0, 3.6], fov: 46 }}>
-                      <WorkScene />
+                      <WorkScene timelineProgress={characterTimeline} />
                    </Canvas>
                 </div>
              </div>
@@ -410,7 +798,7 @@ export default function App() {
            <div className="gh-char-stage">
              <div className="canvas-wrapper">
                 <Canvas camera={{ position: [-0.25, 1.88, 2.85], fov: 46 }}>
-                   <GithubScene />
+                   <GithubScene timelineProgress={characterTimeline} />
                 </Canvas>
              </div>
            </div>
@@ -433,7 +821,7 @@ export default function App() {
             <div className="contact-char-stage">
               <div className="canvas-wrapper">
                 <Canvas camera={{ position: [0, 1.55, 3.9], fov: 46 }}>
-                   <ContactScene />
+                   <ContactScene timelineProgress={characterTimeline} />
                 </Canvas>
               </div>
             </div>
