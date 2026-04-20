@@ -219,11 +219,11 @@ export default function NativeCharacter({ sceneType }) {
       group.position.y = -0.4 + Math.sin(t) * 0.022;
       group.rotation.y = Math.sin(t * 0.45) * 0.065;
       
-      // CRITICAL: Head directly tracks the mouse cursor coordinates smoothly
+    // CRITICAL: Head directly tracks the mouse cursor coordinates smoothly
       // pointer.x goes from -1 to 1 (left to right)
       // pointer.y goes from -1 to 1 (bottom to top)
-      const targetLookX = pointer.y * 0.6; // Up/Down tilt
-      const targetLookY = parseFloat(-pointer.x * 0.9); // Left/Right twist
+      const targetLookX = -pointer.y * 0.6; // Inverted Y so it looks UP when cursor is UP
+      const targetLookY = pointer.x * 0.9;  // Positive X so it looks RIGHT when cursor is on RIGHT
       
       // Smooth interpolation for head tracking
       head.rotation.x += (targetLookX - head.rotation.x) * 0.1;
