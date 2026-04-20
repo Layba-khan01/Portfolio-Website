@@ -517,15 +517,24 @@ section {
 
 #techstack {
   background: var(--surface);
-  padding: 8rem 4rem;
-  flex-direction: column;
+  padding: 0;
+  min-height: 100vh;
+  justify-content: center;
   align-items: center;
+  position: relative;
   overflow: hidden;
 }
 
 .techstack-header {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   text-align: center;
-  margin-bottom: 3rem;
+  z-index: 1;
+  width: 100%;
+  pointer-events: none;
+  text-shadow: 0 10px 30px rgba(0,0,0,0.9);
 }
 
 #tech-canvas {

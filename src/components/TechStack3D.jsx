@@ -274,8 +274,16 @@ function PhysicsBalls() {
 
 export default function TechStack3D() {
   return (
-    <div style={{ width: '100%', height: '800px', margin: '0 auto', display: 'flex', justifyContent: 'center' }}>
-      <Canvas camera={{ position: [0, 0, 18], fov: 40 }} gl={{ antialias: true }}>
+    <div style={{ 
+      width: '100%', 
+      height: '100vh', 
+      position: 'relative', 
+      zIndex: 2, 
+      display: 'flex', 
+      justifyContent: 'center',
+      filter: 'drop-shadow(0px 20px 20px rgba(0,0,0,0.8))'
+    }}>
+      <Canvas camera={{ position: [0, 0, 18], fov: 40 }} gl={{ antialias: true, alpha: true }}>
         <ambientLight intensity={1.5} color={0xffffff} />
         <directionalLight position={[10, 10, 10]} intensity={2.0} castShadow />
         <directionalLight position={[-10, 5, -5]} intensity={1.5} color={0xd0d0ff} />
