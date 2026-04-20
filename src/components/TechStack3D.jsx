@@ -184,12 +184,12 @@ function PhysicsBalls() {
       const dy = b.y - my;
       const dist2d = Math.sqrt(dx * dx + dy * dy);
       
-      // Wider interaction radius, strong enough to spread them across the screen!
-      if (dist2d < 5.0 && b.z > -2) {
-        const force = (5.0 - dist2d) / 5.0 * 0.025; 
+      // Highly sensitive interaction radius, strong enough to spread them across the screen vividly!
+      if (dist2d < 6.5 && b.z > -2) {
+        const force = (6.5 - dist2d) / 6.5 * 0.045; 
         b.vx += (dx / dist2d) * force;
         b.vy += (dy / dist2d) * force;
-        b.vz -= force * 0.4;
+        b.vz -= force * 0.6;
       }
 
       // 3. Balanced Friction (Allows smooth gliding without violent bouncing)
