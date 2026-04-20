@@ -139,10 +139,10 @@ function PhysicsBalls() {
       // Smoother, LARGER ping-pong ball size 
       const r = 0.75 + Math.random() * 0.4; 
       
-      // Spawn them tightly near the exact center
+      // Spawn them tightly near the exact center below the text
       const spread = 0.05;
       const x = (Math.random() - 0.5) * spread;
-      const y = (Math.random() - 0.5) * spread;
+      const y = (Math.random() - 0.5) * spread - 4.0;
       const z = (Math.random() - 0.5) * spread;
       
       return {
@@ -164,8 +164,11 @@ function PhysicsBalls() {
       const gravY = time < 1.0 ? 0.0 : 0.004;
       const gravZ = time < 1.0 ? 0.0 : 0.004;
       
+      // Target resting location is shifted downwards so it defaults BELOW the text!
+      const targetY = -4.0;
+      
       b.vx += (0 - b.x) * gravX;
-      b.vy += (0 - b.y) * gravY;
+      b.vy += (targetY - b.y) * gravY;
       b.vz += (0 - b.z) * gravZ;
 
       // 2. Slow Churning/Orbiting
@@ -293,7 +296,7 @@ export default function TechStack3D() {
         <PhysicsBalls />
         
         <ContactShadows 
-          position={[0, -6, 0]} 
+          position={[0, -9.5, 0]} 
           opacity={0.4} 
           scale={30} 
           blur={3} 
